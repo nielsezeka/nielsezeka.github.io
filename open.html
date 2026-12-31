@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<title>Opening app…</title>
+<!--
+  "Open the app, or go to Google Play" page. One file for any number of
+  apps: the link says which app.
+
+  Parameters (nothing else is read; any other parameter is ignored)
+    android   Android package name   e.g. com.vinasapp.summonstudio
+    scheme    the app's URL scheme   e.g. summonstudio
+
+  Example
+    open.html?android=com.vinasapp.summonstudio&scheme=summonstudio
+
+  What happens
+    Android   Opens the app when installed (Chrome intent link); otherwise
+              its Google Play page.
+    Other     Shows the buttons.
+-->
+<style>
+  :root {
+    --bg: #eef2fb; --card: #ffffff; --ink: #1b1d29; --muted: #6b7280;
+    --primary: #2f74f0; --primary2: #6aa8ff;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    background: var(--bg); color: var(--ink);
+    display: flex; align-items: center; justify-content: center; padding: 24px;
+  }
+  .card {
+    width: 100%; max-width: 380px; background: var(--card); border-radius: 24px;
+    padding: 32px 24px 24px; text-align: center;
+    box-shadow: 0 12px 40px rgba(30, 60, 140, .12);
+  }
+  .spinner {
+    width: 40px; height: 40px; margin: 0 auto 18px; border-radius: 50%;
+    border: 4px solid #dbe5fb; border-top-color: var(--primary);
+    animation: spin .9s linear infinite;
+  }
+  .done .spinner { display: none; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  h1 { font-size: 22px; margin: 0 0 6px; }
+  p { margin: 0 0 22px; color: var(--muted); font-size: 15px; line-height: 1.45; }
+  .buttons { display: flex; flex-direction: column; gap: 10px; }
+  .btn {
+    display: block; padding: 14px 16px; border-radius: 999px; font-weight: 600;
+    font-size: 16px; text-decoration: none; border: 0; cursor: pointer;
+  }
+  .btn.primary { color: #fff; background: linear-gradient(135deg, var(--primary2), var(--primary)); }
+  .btn.secondary { color: var(--primary); background: #e8f0ff; }
+  .hidden { display: none !important; }
+  .error h1 { color: #c62828; }
+</style>
+</head>
+<body>
+<main class="card" id="card">
+  <div class="spinner" aria-hidden="true"></div>
+  <h1 id="title">Opening app…</h1>
+  <p id="message">Taking you to the app.</p>
+  <div class="buttons">
+    <a class="btn primary hidden" id="open" rel="nofollow">Open app</a>
+    <a class="btn secondary hidden" id="play" rel="nofollow">Get it on Google Play</a>
+  </div>
+</main>
+
+<script>
+(function () {
+  "use strict";
+
+  // ---- Only `android` and `scheme` are read, and both are checked. ----
+  var q = new URLSearchParams(window.location.search);
+
+  function pick(name, pattern) {
+    var value = (q.get(name) || "").trim();
+    return pattern.test(value) ? value : "";
+  }
+
+  var pkg = pick("android", /^[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z][A-Za-z0-9_]*)+$/);
+  // Only real app schemes: no web, script, file or intent schemes.
+  var scheme = pick("scheme", /^[a-z][a-z0-9+.-]{1,31}$/);
+  if (/^(https?|javascript|data|file|blob|about|intent|market|mailto|tel|sms|vbscript|ftp|ws|wss)$/.test(scheme)) {
+    scheme = "";
+  }
+
+  var $ = function (id) { return document.getElementById(id); };
+
+  if (!pkg) {
+    $("card").classList.add("done", "error");
+    $("title").textContent = "Link is incomplete";
+    $("message").textContent = "This link is missing the app details.";
+    return;
+  }
+
+  // ---- Links. ----
+  var playWeb = "https://play.google.com/store/apps/details?id=" + encodeURIComponent(pkg);
+  // Chrome on Android: opens the app if installed, otherwise Google Play.
+  var intentUrl = scheme
+    ? "intent://#Intent;scheme=" + scheme + ";package=" + pkg +
+      ";S.browser_fallback_url=" + encodeURIComponent(playWeb) + ";end"
+    : "";
+
+  function show(id, href) {
+    if (!href) return;
+    var el = $(id);
+    el.href = href;
+    el.classList.remove("hidden");
+  }
+
+  function settle(title, message) {
+    $("card").classList.add("done");
+    $("title").textContent = title;
+    $("message").textContent = message;
+  }
+
+  var isAndroid = /Android/i.test(navigator.userAgent || "");
+
+  if (isAndroid) {
+    show("open", intentUrl);
+    show("play", playWeb);
+    window.location.replace(intentUrl || playWeb);
+    // In-app browsers may block the jump: leave the buttons ready.
+    setTimeout(function () {
+      settle("Continue to the app", "If nothing happened, tap a button below.");
+    }, 2000);
+  } else {
+    show("play", playWeb);
+    settle("Get the app", "Open this link on your Android phone, or get the app on Google Play.");
+  }
+})();
+</script>
+</body>
+</html>
